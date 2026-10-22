@@ -30,11 +30,13 @@ class Reuniao extends Model
         'ata_aprovada_em',
         'observacoes',
         'status',
+        'convocacao_pendente',
         'legacy_id',
     ];
 
     protected $casts = [
         'data_hora'      => 'datetime',
+        'convocacao_pendente' => 'boolean',
         'ata_aprovada'   => 'boolean',
         'ata_aprovada_em' => 'datetime',
     ];

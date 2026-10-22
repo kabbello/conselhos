@@ -16,6 +16,7 @@ class ListReunioes extends ListRecords
     {
         return [
             Actions\CreateAction::make(),
+            \Modules\Reunioes\Filament\Resources\ReuniaoResource\Actions\CadastrarEmLoteAction::make(),
             Actions\Action::make('mensagem_avulsa')
                 ->label('Mensagem avulsa')
                 ->icon('heroicon-o-envelope')

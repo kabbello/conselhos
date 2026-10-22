@@ -234,8 +234,8 @@
                             <div class="text-xs text-slate-400 mt-0.5">Nº {{ $lei->numero }}</div>
                             @endif
                         </div>
-                        @if($lei->link)
-                        <a href="{{ $lei->link }}" target="_blank" rel="noopener"
+                        @if($lei->url_publica)
+                        <a href="{{ $lei->url_publica }}" target="_blank" rel="noopener"
                            class="shrink-0 inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 hover:text-indigo-800 transition-colors whitespace-nowrap mt-0.5">
                             <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
                             Acessar

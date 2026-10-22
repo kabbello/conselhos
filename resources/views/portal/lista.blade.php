@@ -159,8 +159,8 @@
                             @if($lei->numero) <span>&middot; Nº {{ $lei->numero }}</span> @endif
                         </div>
                     </div>
-                    @if($lei->link)
-                    <a href="{{ $lei->link }}" target="_blank" rel="noopener"
+                    @if($lei->url_publica)
+                    <a href="{{ $lei->url_publica }}" target="_blank" rel="noopener"
                        class="shrink-0 inline-flex items-center gap-1.5 text-xs font-semibold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 rounded-lg px-3 py-1.5 transition-colors">
                         <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
                         Acessar

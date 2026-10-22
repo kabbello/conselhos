@@ -5,6 +5,26 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
 ---
 
+## [0.4.0] — 2026-10-22
+
+### Adicionado
+
+#### Reuniões — cadastro em lote
+- Botão "Cadastrar em lote": lê planilha (.xlsx, .ods, .csv), PDF, Word (.docx), texto (.txt) ou datas coladas e cadastra todas as reuniões do ano
+- Etapa de conferência antes de salvar; ignora dias em que o conselho já tem reunião
+- Reuniões do lote nascem sem pauta e com convocação pendente (`reunioes.convocacao_pendente`): nenhum aviso é enviado até clicar em "Enviar convocação"
+- Ações "Pauta" e "Enviar convocação" na lista; filtros "Sem pauta" e "Convocação não enviada"
+- `ExtratorDatasReuniao`: reconhece 01/02/2027, 1/2/27, 2027-02-01, "1º de fevereiro", "5 abr 2027", horários (15h, 14h30, 15:00) e "extraordinária"
+- Dependência `smalot/pdfparser` para ler PDFs
+
+#### Base Legal — envio de arquivo
+- Campo de arquivo (PDF, Word, imagem) no disco R2 (`legislacao.arquivo_path`), com SHA-256 automático
+- Campos "Link externo" e "Mostrar no portal público" no formulário; criação de tipos (ex.: "Lei de criação", "Decreto de nomeação") direto no select
+- Portal abre o arquivo enviado; links que apontam para o sistema antigo dão lugar à cópia migrada no R2
+- Comando `php artisan legislacao:migrar-legado [--dry-run]`: copia para o R2 os arquivos que ainda estão em conselhos.perui.be
+
+---
+
 ## [0.3.0] — 2026-09-17
 
 ### Adicionado

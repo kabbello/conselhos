@@ -161,6 +161,13 @@ class ReuniaoResource extends Resource
                         'realizada' => 'Realizada',
                         'cancelada' => 'Cancelada',
                         default     => $state,
+                    })
+                    ->description(fn (Reuniao $record) => match (true) {
+                        $record->status !== 'agendada' => null,
+                        $record->convocacao_pendente && blank($record->pauta) => 'Sem pauta · convocação não enviada',
+                        $record->convocacao_pendente => 'Convocação não enviada',
+                        blank($record->pauta) => 'Sem pauta',
+                        default => null,
                     }),
 
                 TextColumn::make('presencas_count')
@@ -186,10 +193,53 @@ class ReuniaoResource extends Resource
                         ->all()
                     )
                     ->searchable(),
+
+                Tables\Filters\Filter::make('sem_pauta')
+                    ->label('Sem pauta')
+                    ->query(fn (Builder $q) => $q->where(fn ($q) => $q->whereNull('pauta')->orWhere('pauta', ''))),
+
+                Tables\Filters\Filter::make('convocacao_pendente')
+                    ->label('Convocação não enviada')
+                    ->query(fn (Builder $q) => $q->where('convocacao_pendente', true)),
             ])
             ->defaultSort('data_hora', 'desc')
             ->actions([
                 EditAction::make(),
+
+                Tables\Actions\Action::make('pauta')
+                    ->label('Pauta')
+                    ->icon('heroicon-o-list-bullet')
+                    ->color('gray')
+                    ->visible(fn (Reuniao $record) => $record->status === 'agendada')
+                    ->authorize(fn (Reuniao $record) => auth()->user()->can('update', $record))
+                    ->modalHeading(fn (Reuniao $record) => 'Pauta — ' . ($record->conselho->sigla ?? '') . ' ' . $record->data_hora?->format('d/m/Y H:i'))
+                    ->fillForm(fn (Reuniao $record) => ['pauta' => $record->pauta])
+                    ->form([
+                        RichEditor::make('pauta')
+                            ->label('Pauta / Ordem do Dia')
+                            ->required(),
+                    ])
+                    ->action(function (Reuniao $record, array $data) {
+                        $record->update(['pauta' => $data['pauta']]);
+                        Notification::make()->title('Pauta salva')->success()->send();
+                    }),
+
+                Tables\Actions\Action::make('enviar_convocacao')
+                    ->label('Enviar convocação')
+                    ->icon('heroicon-o-paper-airplane')
+                    ->color('warning')
+                    ->visible(fn (Reuniao $record) => $record->status === 'agendada' && $record->convocacao_pendente)
+                    ->authorize(fn (Reuniao $record) => auth()->user()->can('notificar', $record))
+                    ->requiresConfirmation()
+                    ->modalHeading('Enviar convocação')
+                    ->modalDescription(fn (Reuniao $record) => blank($record->pauta)
+                        ? 'Atenção: esta reunião ainda está sem pauta. Deseja enviar a convocação assim mesmo para os membros do conselho?'
+                        : 'A convocação será enviada aos membros do conselho pelos canais configurados (e-mail e/ou WhatsApp).')
+                    ->action(function (Reuniao $record) {
+                        $record->updateQuietly(['convocacao_pendente' => false]);
+                        \App\Jobs\EnviarConvocacaoJob::dispatch($record->id, 'convocacao_criada');
+                        Notification::make()->title('Convocação enviada para a fila de envio')->success()->send();
+                    }),
 
                 Tables\Actions\Action::make('lista_presenca_pdf')
                     ->label('Lista de Presença')

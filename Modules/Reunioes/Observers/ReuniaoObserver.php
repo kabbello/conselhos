@@ -20,6 +20,11 @@ class ReuniaoObserver
 
     public function created(Reuniao $reuniao): void
     {
+        // Reuniões do cadastro em lote só são convocadas por ação manual.
+        if ($reuniao->convocacao_pendente) {
+            return;
+        }
+
         // Pequeno delay para garantir que a transação foi confirmada e as
         // relações (conselho, tipoReuniao) já estão acessíveis no worker.
         EnviarConvocacaoJob::dispatch($reuniao->id, 'convocacao_criada')
@@ -30,6 +35,12 @@ class ReuniaoObserver
 
     public function updated(Reuniao $reuniao): void
     {
+        // Sem convocação enviada ainda, não faz sentido avisar "alteração"
+        // (ex.: secretaria preenchendo a pauta semanas antes).
+        if ($reuniao->convocacao_pendente) {
+            return;
+        }
+
         $changes = [];
 
         foreach (self::CAMPOS_OBSERVADOS as $campo) {

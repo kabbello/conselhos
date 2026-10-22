@@ -4,9 +4,14 @@ namespace Modules\Documentos\Filament\Resources;
 
 use Filament\Facades\Filament;
 use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\FileUpload;
+use Filament\Forms\Components\Placeholder;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Toggle;
+use Filament\Tables\Columns\IconColumn;
+use Illuminate\Support\HtmlString;
 use Filament\Forms\Form;
 use Filament\Resources\Resource;
 use Filament\Tables\Actions\DeleteAction;
@@ -58,9 +63,18 @@ class LegislacaoResource extends Resource
 
             Select::make('tipo_legislacao_id')
                 ->label('Tipo')
-                ->options(fn () => \Modules\Documentos\Models\TipoLegislacao::orderBy('nome')->pluck('nome', 'id')->all())
+                ->options(fn () => \Modules\Documentos\Models\TipoLegislacao::where('municipio_id', Filament::getTenant()->id)
+                    ->orderBy('nome')->pluck('nome', 'id')->all())
                 ->searchable()
-                ->nullable(),
+                ->nullable()
+                ->helperText('Ex.: Lei de criação, Decreto de nomeação. Use o "+" para criar um tipo novo.')
+                ->createOptionForm([
+                    TextInput::make('nome')->label('Nome do tipo')->required()->maxLength(255),
+                ])
+                ->createOptionUsing(fn (array $data) => \Modules\Documentos\Models\TipoLegislacao::firstOrCreate([
+                    'municipio_id' => Filament::getTenant()->id,
+                    'nome'         => trim($data['nome']),
+                ])->id),
 
             TextInput::make('titulo')
                 ->required()
@@ -79,6 +93,45 @@ class LegislacaoResource extends Resource
                 ->rows(4)
                 ->columnSpanFull()
                 ->label('Descrição / Ementa'),
+
+            FileUpload::make('arquivo_path')
+                ->label('Arquivo')
+                ->disk('r2')
+                ->directory('legislacao')
+                ->visibility('public')
+                ->acceptedFileTypes([
+                    'application/pdf',
+                    'application/msword',
+                    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+                    'image/png',
+                    'image/jpeg',
+                ])
+                ->maxSize(20480)
+                ->preserveFilenames(false)
+                ->openable()
+                ->downloadable()
+                ->columnSpanFull()
+                ->helperText('PDF da lei, decreto de nomeação etc. (também aceita Word, PNG e JPG). Máximo: 20 MB.'),
+
+            Placeholder::make('arquivo_legado')
+                ->label('Arquivo do sistema antigo')
+                ->content(fn (?Legislacao $record) => new HtmlString(
+                    '<a href="' . e($record?->arquivo_url) . '" target="_blank" rel="noopener" class="text-primary-600 underline">Abrir arquivo atual</a>'
+                    . ' <span class="text-gray-500">(enviar um arquivo acima substitui este)</span>'
+                ))
+                ->visible(fn (?Legislacao $record) => $record?->arquivo_url && ! $record->arquivo_path)
+                ->columnSpanFull(),
+
+            TextInput::make('link')
+                ->label('Link externo (opcional)')
+                ->url()
+                ->maxLength(500)
+                ->helperText('Ex.: página da lei no site da Câmara. Se houver arquivo enviado, o portal abre o arquivo.')
+                ->columnSpanFull(),
+
+            Toggle::make('publico')
+                ->label('Mostrar no portal público')
+                ->default(true),
         ])->columns(2);
     }
 
@@ -109,6 +162,16 @@ class LegislacaoResource extends Resource
                     ->label('Data')
                     ->date('d/m/Y')
                     ->sortable(),
+
+                IconColumn::make('tem_arquivo')
+                    ->label('Arquivo')
+                    ->state(fn (Legislacao $record) => (bool) $record->url_publica)
+                    ->boolean()
+                    ->trueIcon('heroicon-o-paper-clip')
+                    ->falseIcon('heroicon-o-minus')
+                    ->falseColor('gray')
+                    ->url(fn (Legislacao $record) => $record->url_publica, shouldOpenInNewTab: true)
+                    ->alignCenter(),
             ])
             ->filters([
                 SelectFilter::make('conselho_id')
