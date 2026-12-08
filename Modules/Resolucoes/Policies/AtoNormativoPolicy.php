@@ -67,10 +67,6 @@ class AtoNormativoPolicy
             return false;
         }
 
-        if ($user->hasRole('gestor_conselho')) {
-            return $user->gerenciaConselho($conselho->id);
-        }
-
-        return (int) $user->municipio_id === (int) $conselho->municipio_id;
+        return $user->podeAcessarConselho($conselho);
     }
 }

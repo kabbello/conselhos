@@ -32,7 +32,7 @@ class ConselhoResource extends Resource
     public static function getEloquentQuery(): Builder
     {
         return parent::getEloquentQuery()
-            ->where('municipio_id', Filament::getTenant()->id);
+            ->acessiveis();
     }
 
     public static function form(Form $form): Form

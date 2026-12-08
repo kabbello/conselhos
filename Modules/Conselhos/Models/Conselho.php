@@ -2,6 +2,7 @@
 
 namespace Modules\Conselhos\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use App\Models\User;
@@ -65,6 +66,36 @@ class Conselho extends Model
                 return Storage::disk('r2')->url($value);
             },
         );
+    }
+
+    /**
+     * Conselhos que o usuário logado pode ver no painel:
+     * do município (tenant) atual e, para usuários vinculados a conselhos
+     * (gestor_conselho / conselheiro), apenas os seus.
+     *
+     * Uso: Conselho::acessiveis()->...  ou  whereHas('conselho', fn ($q) => $q->acessiveis())
+     */
+    public function scopeAcessiveis(Builder $query, ?User $user = null): Builder
+    {
+        $user ??= auth()->user();
+        $tenant = \Filament\Facades\Filament::getTenant();
+
+        $municipioId = $tenant?->id ?? $user?->municipio_id;
+
+        if ($municipioId === null && ! $user?->hasRole('super_admin')) {
+            return $query->whereRaw('1 = 0');
+        }
+
+        if ($municipioId !== null) {
+            $query->where($this->qualifyColumn('municipio_id'), $municipioId);
+        }
+
+        $ids = $user?->conselhoIdsAcessiveis();
+        if ($ids !== null) {
+            $query->whereIn($this->qualifyColumn('id'), $ids);
+        }
+
+        return $query;
     }
 
     public function municipio(): BelongsTo

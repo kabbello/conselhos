@@ -49,15 +49,16 @@ class ListComposicao extends ListRecords
                 ->form([
                     Forms\Components\Select::make('conselho_id')
                         ->label('Conselho')
-                        ->options(fn () => \Modules\Conselhos\Models\Conselho::where('municipio_id', Filament::getTenant()->id)
+                        ->options(fn () => \Modules\Conselhos\Models\Conselho::acessiveis()
                             ->where('ativo', true)->orderBy('nome')->pluck('nome', 'id')->all())
+                        ->in(fn () => \Modules\Conselhos\Models\Conselho::acessiveis()->pluck('id')->all())
                         ->default($this->conselhoId)
                         ->required()
                         ->searchable(),
 
                     Forms\Components\Select::make('conselheiro_id')
                         ->label('Conselheiro')
-                        ->options(fn () => \Modules\Composicao\Models\Conselheiro::where('municipio_id', Filament::getTenant()->id)
+                        ->options(fn () => \Modules\Composicao\Models\Conselheiro::acessiveis()
                             ->where('ativo', true)->orderBy('nome')->pluck('nome', 'id')->all())
                         ->nullable()
                         ->searchable()
@@ -93,7 +94,7 @@ class ListComposicao extends ListRecords
                 ])
                 ->action(function (array $data, ComposicaoService $service) {
                     try {
-                        $conselho = Conselho::findOrFail($data['conselho_id']);
+                        $conselho = Conselho::acessiveis()->findOrFail($data['conselho_id']);
                         $service->adicionar($conselho, $data);
                         Notification::make()->title('Membro adicionado')->success()->send();
                     } catch (\Illuminate\Validation\ValidationException $e) {

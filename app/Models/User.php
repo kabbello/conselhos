@@ -144,4 +144,78 @@ class User extends Authenticatable implements FilamentUser, HasTenants
             ->exists();
     }
 
+    // ---------- Escopo de acesso por conselho ----------
+
+    /** @var array<int>|null|false  false = ainda não calculado */
+    private array|null|false $conselhoIdsAcessiveisCache = false;
+
+    /**
+     * IDs dos conselhos que o usuário pode ver/usar no painel.
+     *
+     * Retorna null quando o usuário NÃO é restrito a conselhos específicos
+     * (vê todos os conselhos do município — o filtro por município continua valendo):
+     *   - super_admin, admin_municipal
+     *   - papéis municipais sem vínculo a conselho (operador, encarregado_dados, auditor)
+     *
+     * Retorna a lista de IDs (possivelmente vazia) para usuários vinculados a conselhos:
+     *   - gestor_conselho → conselhos sob gestão ativa (+ conselhos onde é conselheiro ativo)
+     *   - conselheiro     → conselhos onde possui composição ativa
+     *
+     * @return array<int>|null
+     */
+    public function conselhoIdsAcessiveis(): ?array
+    {
+        if ($this->conselhoIdsAcessiveisCache !== false) {
+            return $this->conselhoIdsAcessiveisCache;
+        }
+
+        if ($this->hasAnyRole(['super_admin', 'admin_municipal'])) {
+            return $this->conselhoIdsAcessiveisCache = null;
+        }
+
+        $restrito = $this->hasAnyRole(['gestor_conselho', 'conselheiro']);
+        if (! $restrito) {
+            return $this->conselhoIdsAcessiveisCache = null;
+        }
+
+        $ids = collect();
+
+        if ($this->hasRole('gestor_conselho')) {
+            $ids = $ids->merge($this->conselhosSobGestao()->pluck('conselhos.id'));
+        }
+
+        if ($this->hasRole('conselheiro') || $this->hasRole('gestor_conselho')) {
+            $conselheiro = $this->conselheiro;
+            if ($conselheiro) {
+                $ids = $ids->merge($conselheiro->composicoesAtivas()->pluck('conselho_id'));
+            }
+        }
+
+        return $this->conselhoIdsAcessiveisCache = $ids
+            ->map(fn ($id) => (int) $id)
+            ->unique()
+            ->values()
+            ->all();
+    }
+
+    /** Verifica se o usuário pode acessar dados do conselho informado. */
+    public function podeAcessarConselho(?Conselho $conselho): bool
+    {
+        if (! $conselho) {
+            return false;
+        }
+
+        if ($this->hasRole('super_admin')) {
+            return true;
+        }
+
+        if ((int) $this->municipio_id !== (int) $conselho->municipio_id) {
+            return false;
+        }
+
+        $ids = $this->conselhoIdsAcessiveis();
+
+        return $ids === null || in_array((int) $conselho->id, $ids, true);
+    }
+
 }

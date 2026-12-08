@@ -20,7 +20,7 @@ class MunicipioStatsWidget extends BaseWidget
             return [];
         }
 
-        $conselhos = Conselho::where('municipio_id', $municipio->id);
+        $conselhos = Conselho::acessiveis();
 
         $totalConselhos  = (clone $conselhos)->count();
         $conselhosAtivos = (clone $conselhos)->where('ativo', true)->count();

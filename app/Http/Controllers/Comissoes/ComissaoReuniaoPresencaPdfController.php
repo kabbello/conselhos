@@ -10,6 +10,12 @@ class ComissaoReuniaoPresencaPdfController extends Controller
 {
     public function __invoke(ComissaoReuniao $reuniao)
     {
+        // Somente usuários com acesso ao conselho da comissão podem gerar a lista
+        abort_unless(
+            auth()->user()?->podeAcessarConselho($reuniao->comissao?->conselho),
+            403
+        );
+
         // Carrega relações necessárias para o PDF
         $reuniao->load([
             'comissao.conselho.municipio',

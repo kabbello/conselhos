@@ -46,7 +46,7 @@ class AtoNormativoResource extends Resource
     public static function getEloquentQuery(): Builder
     {
         return parent::getEloquentQuery()
-            ->whereHas('conselho', fn (Builder $q) => $q->where('municipio_id', Filament::getTenant()->id));
+            ->whereHas('conselho', fn (Builder $q) => $q->acessiveis());
     }
 
     public static function form(Form $form): Form
@@ -54,8 +54,9 @@ class AtoNormativoResource extends Resource
         return $form->schema([
             Select::make('conselho_id')
                 ->label('Conselho')
-                ->options(fn () => \Modules\Conselhos\Models\Conselho::where('municipio_id', Filament::getTenant()->id)
+                ->options(fn () => \Modules\Conselhos\Models\Conselho::acessiveis()
                     ->where('ativo', true)->orderBy('nome')->pluck('nome', 'id')->all())
+                ->in(fn () => \Modules\Conselhos\Models\Conselho::acessiveis()->pluck('id')->all())
                 ->required()
                 ->searchable()
                 ->live(),
@@ -89,7 +90,7 @@ class AtoNormativoResource extends Resource
                 ->options(fn (Get $get) => \Modules\Resolucoes\Models\Processo::when(
                     $get('conselho_id'),
                     fn ($q, $id) => $q->where('conselho_id', $id),
-                    fn ($q) => $q->whereHas('conselho', fn ($q2) => $q2->where('municipio_id', Filament::getTenant()->id))
+                    fn ($q) => $q->whereHas('conselho', fn ($q2) => $q2->acessiveis())
                 )->orderBy('titulo')->pluck('titulo', 'id')->all())
                 ->searchable()
                 ->nullable()
@@ -100,7 +101,7 @@ class AtoNormativoResource extends Resource
                 ->options(fn (Get $get) => \Modules\Comissoes\Models\Comissao::when(
                     $get('conselho_id'),
                     fn ($q, $id) => $q->where('conselho_id', $id),
-                    fn ($q) => $q->whereHas('conselho', fn ($q2) => $q2->where('municipio_id', Filament::getTenant()->id))
+                    fn ($q) => $q->whereHas('conselho', fn ($q2) => $q2->acessiveis())
                 )->orderBy('nome')->pluck('nome', 'id')->all())
                 ->searchable()
                 ->nullable()
@@ -147,7 +148,7 @@ class AtoNormativoResource extends Resource
             Select::make('revoga_id')
                 ->relationship('revoga', 'numero_completo',
                     fn (Builder $q) => $q->whereHas('conselho', fn (Builder $q2) =>
-                        $q2->where('municipio_id', Filament::getTenant()->id)
+                        $q2->acessiveis()
                     )->where('status', 'VIGENTE')
                 )
                 ->searchable()

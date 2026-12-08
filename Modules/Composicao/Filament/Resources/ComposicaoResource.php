@@ -32,9 +32,7 @@ class ComposicaoResource extends Resource
     {
         return parent::getEloquentQuery()
             ->with(['conselheiro', 'conselho'])
-            ->whereHas('conselho', fn (Builder $q) =>
-                $q->where('municipio_id', Filament::getTenant()->id)
-            );
+            ->whereHas('conselho', fn (Builder $q) => $q->acessiveis());
     }
 
     public static function form(Form $form): Form
@@ -45,14 +43,15 @@ class ComposicaoResource extends Resource
             Forms\Components\Section::make('Vínculo')->schema([
                 Forms\Components\Select::make('conselho_id')
                     ->label('Conselho')
-                    ->options(fn () => \Modules\Conselhos\Models\Conselho::where('municipio_id', Filament::getTenant()->id)
+                    ->options(fn () => \Modules\Conselhos\Models\Conselho::acessiveis()
                         ->where('ativo', true)->orderBy('nome')->pluck('nome', 'id')->all())
+                    ->in(fn () => \Modules\Conselhos\Models\Conselho::acessiveis()->pluck('id')->all())
                     ->required()
                     ->searchable(),
 
                 Forms\Components\Select::make('conselheiro_id')
                     ->label('Conselheiro')
-                    ->options(fn () => \Modules\Composicao\Models\Conselheiro::where('municipio_id', Filament::getTenant()->id)
+                    ->options(fn () => \Modules\Composicao\Models\Conselheiro::acessiveis()
                         ->where('ativo', true)->orderBy('nome')->pluck('nome', 'id')->all())
                     ->searchable()
                     ->nullable()
@@ -200,7 +199,7 @@ class ComposicaoResource extends Resource
             ->filters([
                 Tables\Filters\SelectFilter::make('conselho_id')
                     ->label('Conselho')
-                    ->options(fn () => \Modules\Conselhos\Models\Conselho::where('municipio_id', Filament::getTenant()->id)
+                    ->options(fn () => \Modules\Conselhos\Models\Conselho::acessiveis()
                         ->orderBy('nome')
                         ->pluck('nome', 'id')
                         ->all()

@@ -226,7 +226,7 @@ class CadastrarEmLoteAction
 
     private static function cadastrar(array $data): void
     {
-        $conselho = Conselho::where('municipio_id', Filament::getTenant()->id)->findOrFail($data['conselho_id']);
+        $conselho = Conselho::acessiveis()->findOrFail($data['conselho_id']);
         $criadas = 0;
 
         DB::transaction(function () use ($data, $conselho, &$criadas) {
@@ -265,7 +265,7 @@ class CadastrarEmLoteAction
 
     private static function conselhos(): array
     {
-        return Conselho::where('municipio_id', Filament::getTenant()->id)
+        return Conselho::acessiveis()
             ->where('ativo', true)->orderBy('nome')->pluck('nome', 'id')->all();
     }
 

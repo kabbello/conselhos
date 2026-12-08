@@ -42,7 +42,7 @@ class DocumentoResource extends Resource
     public static function getEloquentQuery(): Builder
     {
         return parent::getEloquentQuery()
-            ->whereHas('conselho', fn (Builder $q) => $q->where('municipio_id', Filament::getTenant()->id));
+            ->whereHas('conselho', fn (Builder $q) => $q->acessiveis());
     }
 
     public static function form(Form $form): Form
@@ -50,8 +50,9 @@ class DocumentoResource extends Resource
         return $form->schema([
             Select::make('conselho_id')
                 ->label('Conselho')
-                ->options(fn () => \Modules\Conselhos\Models\Conselho::where('municipio_id', Filament::getTenant()->id)
+                ->options(fn () => \Modules\Conselhos\Models\Conselho::acessiveis()
                     ->where('ativo', true)->orderBy('nome')->pluck('nome', 'id')->all())
+                ->in(fn () => \Modules\Conselhos\Models\Conselho::acessiveis()->pluck('id')->all())
                 ->required()->searchable(),
 
             Select::make('tipo_documento_id')
@@ -140,7 +141,7 @@ class DocumentoResource extends Resource
             ->filters([
                 SelectFilter::make('conselho_id')
                     ->label('Conselho')
-                    ->options(fn () => \Modules\Conselhos\Models\Conselho::where('municipio_id', Filament::getTenant()->id)
+                    ->options(fn () => \Modules\Conselhos\Models\Conselho::acessiveis()
                         ->orderBy('nome')
                         ->pluck('nome', 'id')
                         ->all()

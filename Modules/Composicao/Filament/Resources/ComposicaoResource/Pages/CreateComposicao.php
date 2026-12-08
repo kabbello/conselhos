@@ -13,7 +13,7 @@ class CreateComposicao extends CreateRecord
 
     protected function handleRecordCreation(array $data): \Illuminate\Database\Eloquent\Model
     {
-        $conselho = Conselho::findOrFail($data['conselho_id']);
+        $conselho = Conselho::acessiveis()->findOrFail($data['conselho_id']);
 
         return app(ComposicaoService::class)->adicionar($conselho, $data);
     }

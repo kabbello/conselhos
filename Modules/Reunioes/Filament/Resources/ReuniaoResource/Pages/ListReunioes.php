@@ -24,8 +24,9 @@ class ListReunioes extends ListRecords
                 ->form([
                     Forms\Components\Select::make('conselho_id')
                         ->label('Conselho (deixe vazio para todos)')
-                        ->options(fn () => \Modules\Conselhos\Models\Conselho::where('municipio_id', Filament::getTenant()->id)
+                        ->options(fn () => \Modules\Conselhos\Models\Conselho::acessiveis()
                             ->orderBy('nome')->pluck('nome', 'id')->all())
+                        ->in(fn () => \Modules\Conselhos\Models\Conselho::acessiveis()->pluck('id')->all())
                         ->nullable()
                         ->searchable(),
                     Forms\Components\TextInput::make('assunto')
@@ -43,7 +44,7 @@ class ListReunioes extends ListRecords
                     $query = \Modules\Composicao\Models\Composicao::query()
                         ->where('ativo', true)
                         ->with('conselheiro')
-                        ->whereHas('conselho', fn ($q) => $q->where('municipio_id', $municipioId));
+                        ->whereHas('conselho', fn ($q) => $q->acessiveis());
 
                     if ($data['conselho_id']) {
                         $query->where('conselho_id', $data['conselho_id']);

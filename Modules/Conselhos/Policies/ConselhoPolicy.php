@@ -9,7 +9,7 @@ class ConselhoPolicy
 {
     public function view(User $user, Conselho $conselho): bool
     {
-        return $user->municipio_id === $conselho->municipio_id;
+        return $user->podeAcessarConselho($conselho);
     }
 
     public function viewAny(User $user): bool

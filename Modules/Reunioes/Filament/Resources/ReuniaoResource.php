@@ -44,7 +44,7 @@ class ReuniaoResource extends Resource
     public static function getEloquentQuery(): Builder
     {
         return parent::getEloquentQuery()
-            ->whereHas('conselho', fn (Builder $q) => $q->where('municipio_id', Filament::getTenant()->id));
+            ->whereHas('conselho', fn (Builder $q) => $q->acessiveis());
     }
 
     public static function form(Form $form): Form
@@ -52,8 +52,9 @@ class ReuniaoResource extends Resource
         return $form->schema([
             Select::make('conselho_id')
                 ->label('Conselho')
-                ->options(fn () => \Modules\Conselhos\Models\Conselho::where('municipio_id', Filament::getTenant()->id)
+                ->options(fn () => \Modules\Conselhos\Models\Conselho::acessiveis()
                     ->where('ativo', true)->orderBy('nome')->pluck('nome', 'id')->all())
+                ->in(fn () => \Modules\Conselhos\Models\Conselho::acessiveis()->pluck('id')->all())
                 ->required()->searchable(),
 
             TextInput::make('numero')
@@ -187,7 +188,7 @@ class ReuniaoResource extends Resource
 
                 SelectFilter::make('conselho_id')
                     ->label('Conselho')
-                    ->options(fn () => \Modules\Conselhos\Models\Conselho::where('municipio_id', Filament::getTenant()->id)
+                    ->options(fn () => \Modules\Conselhos\Models\Conselho::acessiveis()
                         ->orderBy('nome')
                         ->pluck('nome', 'id')
                         ->all()
