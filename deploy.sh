@@ -1,69 +1,86 @@
 #!/bin/bash
-# deploy.sh — executa no servidor como root
-# Uso: bash deploy.sh
+# deploy.sh — executa NO SERVIDOR como root (equivalente ao `make deploy`)
+#
+# Uso:
+#   bash /opt/conselhos-app/deploy.sh                    # deploy normal
+#   bash /opt/conselhos-app/deploy.sh --seed-permissoes  # também ressincroniza papéis/permissões
+#
+# Observação: o SuperAdminSeeder NÃO é executado aqui de propósito — ele redefine
+# a senha do super admin. Rode-o manualmente apenas na instalação inicial.
 
-set -e
+set -euo pipefail
 
-APP_DIR="/opt/conselhos"
-REPO="https://github.com/kabbello/conselhos.git"
-STACK="conselhos"
+APP_DIR="/opt/conselhos-app"
+STACK="conselhos-app"
+BRANCH="master"
+IMAGE="${STACK}:latest"
 
-echo "▶ Verificando diretório..."
-if [ ! -d "$APP_DIR" ]; then
-  git clone "$REPO" "$APP_DIR"
-else
-  cd "$APP_DIR" && git pull origin main
-fi
+SEED_PERMISSOES=false
+for arg in "$@"; do
+  case "$arg" in
+    --seed-permissoes) SEED_PERMISSOES=true ;;
+    *) echo "Opção desconhecida: $arg"; exit 1 ;;
+  esac
+done
 
 cd "$APP_DIR"
 
-echo "▶ Verificando .env..."
 if [ ! -f .env ]; then
-  echo "ERRO: .env não encontrado em $APP_DIR. Copie o .env antes de prosseguir."
+  echo "ERRO: .env não encontrado em $APP_DIR."
   exit 1
 fi
 
-echo "▶ Buildando imagem..."
-docker build -t conselhos-app:latest -f docker/Dockerfile .
+echo "▶ Pull (reset hard para evitar conflitos com public/build e afins)..."
+if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
+  echo "AVISO: alterações locais em arquivos versionados serão descartadas:"
+  git status --short --untracked-files=no
+fi
+git fetch origin "$BRANCH"
+git reset --hard "origin/$BRANCH"
+echo "  → $(git log --oneline -1)"
 
-echo "▶ Extraindo assets compilados para public/build..."
-docker create --name tmp-assets conselhos-app:latest
-docker cp tmp-assets:/var/www/html/public/build "$APP_DIR/public/"
-docker rm tmp-assets
+echo "▶ Build da imagem..."
+docker build -f "$APP_DIR/docker/Dockerfile" -t "$IMAGE" "$APP_DIR"
 
-echo "▶ Subindo stack..."
-docker stack deploy -c docker-compose.prod.yml "$STACK" --with-registry-auth
+echo "▶ Extrai assets compilados da imagem para o host (volume do Nginx)..."
+TMP=$(docker create "$IMAGE")
+rm -rf "$APP_DIR/public/build"
+docker cp "$TMP:/var/www/html/public/build" "$APP_DIR/public/build"
+docker rm "$TMP" >/dev/null
 
-echo "▶ Aguardando container app ficar pronto..."
-sleep 20
+echo "▶ Deploy do stack Swarm..."
+docker stack deploy -c "$APP_DIR/docker-compose.prod.yml" "$STACK"
 
-echo "▶ Rodando migrations..."
-docker run --rm \
-  --env-file .env \
-  --network conselhos-app_internal \
-  conselhos-app:latest \
-  php artisan migrate --force
+echo "▶ Força rollover dos serviços para usar a nova imagem..."
+for svc in app queue scheduler; do
+  docker service update --force --quiet "${STACK}_${svc}"
+  echo "  → ${STACK}_${svc} atualizado"
+done
 
-echo "▶ Rodando seeder de permissões..."
-docker run --rm \
-  --env-file .env \
-  --network conselhos-app_internal \
-  conselhos-app:latest \
-  php artisan db:seed --class=RolesAndPermissionsSeeder --force
+echo "▶ Aguarda o container app ficar saudável..."
+CONTAINER=""
+for _ in $(seq 1 60); do
+  CONTAINER=$(docker ps -qf "name=${STACK}_app" -f "health=healthy" | head -1)
+  [ -n "$CONTAINER" ] && break
+  sleep 2
+done
+if [ -z "$CONTAINER" ]; then
+  echo "ERRO: container ${STACK}_app não ficou saudável em 120s."
+  docker service ps "${STACK}_app" --no-trunc | head -5
+  exit 1
+fi
 
-echo "▶ Rodando seeder de super admin..."
-docker run --rm \
-  --env-file .env \
-  --network conselhos-app_internal \
-  conselhos-app:latest \
-  php artisan db:seed --class=SuperAdminSeeder --force
+echo "▶ Migrations..."
+docker exec "$CONTAINER" php artisan migrate --force
 
-echo "▶ Limpando caches..."
-docker run --rm \
-  --env-file .env \
-  --network conselhos-app_internal \
-  conselhos-app:latest \
-  php artisan optimize
+if [ "$SEED_PERMISSOES" = true ]; then
+  echo "▶ Ressincronizando papéis e permissões..."
+  docker exec "$CONTAINER" php artisan db:seed --class=RolesAndPermissionsSeeder --force
+fi
+
+echo "▶ Optimize..."
+docker exec "$CONTAINER" php artisan optimize
 
 echo ""
-echo "✓ Deploy concluído — https://conselhosmunicipais.app.br"
+docker service ls --filter "name=${STACK}" --format "  {{.Name}} {{.Replicas}}"
+echo "✔ Deploy concluído — https://conselhosmunicipais.app.br"
