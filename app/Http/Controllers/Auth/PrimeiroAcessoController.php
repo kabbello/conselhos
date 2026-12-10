@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use Filament\Facades\Filament;
+use Filament\Notifications\Auth\ResetPassword as ResetPasswordNotification;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Password;
@@ -86,7 +88,17 @@ class PrimeiroAcessoController extends Controller
             $user->assignRole('conselheiro');
         }
 
-        Password::sendResetLink(['email' => $user->email]);
+        // O link precisa apontar para a redefinição de senha do painel (Filament): a rota padrão
+        // "password.reset" não existe neste app, e Password::sendResetLink() sozinho falhava com erro 500.
+        $panel = Filament::getPanel('painel');
+        Password::broker($panel->getAuthPasswordBroker())->sendResetLink(
+            ['email' => $user->email],
+            function (User $user, string $token) use ($panel): void {
+                $notification = app(ResetPasswordNotification::class, ['token' => $token]);
+                $notification->url = $panel->getResetPasswordUrl($token, $user);
+                $user->notify($notification);
+            },
+        );
 
         activity('primeiro-acesso')
             ->causedBy($user)
