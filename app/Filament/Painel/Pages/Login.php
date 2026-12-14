@@ -6,13 +6,6 @@ use Filament\Pages\Auth\Login as BaseLogin;
 
 class Login extends BaseLogin
 {
-    protected function getFooterWidgetsColumns(): int | array
-    {
-        return 1;
-    }
-
-    public function getFooter(): ?\Illuminate\Contracts\View\View
-    {
-        return view('filament.painel.login-footer');
-    }
+    // O link "Primeiro acesso" entra por render hook no PainelPanelProvider:
+    // as telas simples do Filament não desenham getFooter().
 }

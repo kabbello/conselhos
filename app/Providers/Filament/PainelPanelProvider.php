@@ -83,6 +83,15 @@ class PainelPanelProvider extends PanelProvider
                 'panels::footer',
                 fn () => '<div style="text-align:center;padding:8px 0;font-size:11px;color:#94a3b8;">v' . config('app.version') . ' &nbsp;·&nbsp; ' . config('app.name') . '</div>',
             )
+            // Conselheiro sem conta: o caminho é o primeiro acesso, não a recuperação de senha
+            ->renderHook(
+                PanelsRenderHook::AUTH_LOGIN_FORM_AFTER,
+                fn () => view('filament.painel.primeiro-acesso-link'),
+            )
+            ->renderHook(
+                PanelsRenderHook::AUTH_PASSWORD_RESET_REQUEST_FORM_AFTER,
+                fn () => view('filament.painel.primeiro-acesso-link'),
+            )
             // Multi-tenancy: cada usuário pertence a um município
             ->tenant(Municipio::class, slugAttribute: 'slug')
             ->tenantRoutePrefix('municipio')
