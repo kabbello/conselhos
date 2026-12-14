@@ -63,7 +63,17 @@ class PrimeiroAcessoController extends Controller
 
     private function criarContaEEnviarLink(Conselheiro $conselheiro): void
     {
-        $user = $conselheiro->user;
+        // A pessoa pode já ter conta (ex.: gestor cadastrado pelo administrador) sem vínculo
+        // com a ficha: reaproveita a conta, pois users.email é único.
+        $user = $conselheiro->user ?? User::where('email', $conselheiro->email)->first();
+
+        // Conta que já existia só recebe vínculo e papel se for do mesmo município, não for de
+        // administrador e não tiver outra ficha. Nos demais casos, apenas envia o link de senha.
+        $podeVincular = ! $user || $conselheiro->user_id === $user->id || (
+            (int) $user->municipio_id === (int) $conselheiro->municipio_id
+            && ! $user->hasAnyRole(['super_admin', 'admin_municipal'])
+            && ! $user->conselheiro()->exists()
+        );
 
         if (! $user) {
             $user = User::create([
@@ -82,9 +92,18 @@ class PrimeiroAcessoController extends Controller
                 ->withProperties(['ip' => request()->ip()])
                 ->event('conta_criada')
                 ->log("Conta criada para o conselheiro {$conselheiro->nome}");
+        } elseif ($podeVincular && $conselheiro->user_id === null) {
+            $conselheiro->update(['user_id' => $user->id]);
+
+            activity('primeiro-acesso')
+                ->causedBy($user)
+                ->performedOn($conselheiro)
+                ->withProperties(['ip' => request()->ip()])
+                ->event('conta_vinculada')
+                ->log("Conta existente vinculada ao conselheiro {$conselheiro->nome}");
         }
 
-        if (! $user->hasRole('conselheiro')) {
+        if ($podeVincular && ! $user->hasRole('conselheiro')) {
             $user->assignRole('conselheiro');
         }
 
