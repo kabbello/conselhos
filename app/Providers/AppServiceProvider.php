@@ -2,6 +2,8 @@
 
 namespace App\Providers;
 
+use App\Models\User;
+use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\ServiceProvider;
 use Lab404\Impersonate\Events\TakeImpersonation;
@@ -36,6 +38,13 @@ class AppServiceProvider extends ServiceProvider
         // formal de convocação, fila transacional e idempotência.
         // Quando o fluxo for implementado, reativar via evento ReuniaoConvocada + Job.
         // \Modules\Reunioes\Models\Reuniao::observe(\Modules\Reunioes\Observers\ReuniaoObserver::class);
+
+        // Senha definida pelo link do e-mail já cumpre a troca obrigatória (ForcePasswordReset)
+        Event::listen(PasswordReset::class, function (PasswordReset $event) {
+            if ($event->user instanceof User && $event->user->must_reset_password) {
+                $event->user->update(['must_reset_password' => false]);
+            }
+        });
 
         // A09 — Trilha de auditoria para impersonation
         Event::listen(TakeImpersonation::class, function (TakeImpersonation $event) {
