@@ -21,18 +21,17 @@ class ConselheiroNotification extends Notification
 
     public function toMail(object $notifiable): MailMessage
     {
-        $mail = (new MailMessage)
+        return (new MailMessage)
             ->subject($this->assunto)
-            ->greeting('Olá, ' . $notifiable->nome . '!')
-            ->line($this->corpo);
-
-        if ($this->reuniao) {
-            $mail
-                ->line('**Reunião:** ' . ($this->reuniao->conselho->nome ?? ''))
-                ->line('**Data/Hora:** ' . $this->reuniao->data_hora->format('d/m/Y \à\s H:i'))
-                ->line('**Local:** ' . ($this->reuniao->local ?? 'A definir'));
-        }
-
-        return $mail->line('Este é um aviso automático do Sistema de Conselhos Municipais.');
+            ->view(['mail.mensagem', 'mail.mensagem-texto'], [
+                'titulo'   => $this->assunto,
+                'saudacao' => 'Olá, ' . $notifiable->nome . '!',
+                'linhas'   => [$this->corpo],
+                'dados'    => $this->reuniao ? [
+                    'Reunião'   => $this->reuniao->conselho->nome ?? '',
+                    'Data/Hora' => $this->reuniao->data_hora->format('d/m/Y \à\s H:i'),
+                    'Local'     => $this->reuniao->local ?: 'A definir',
+                ] : [],
+            ]);
     }
 }

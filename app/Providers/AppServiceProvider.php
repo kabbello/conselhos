@@ -16,7 +16,11 @@ class AppServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        //
+        // Link de senha (recuperação e primeiro acesso) no modelo de e-mail do sistema
+        $this->app->bind(
+            \Filament\Notifications\Auth\ResetPassword::class,
+            \App\Notifications\RedefinirSenha::class,
+        );
     }
 
     public function boot(): void

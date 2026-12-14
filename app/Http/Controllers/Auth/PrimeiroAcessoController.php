@@ -4,8 +4,8 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Notifications\RedefinirSenha;
 use Filament\Facades\Filament;
-use Filament\Notifications\Auth\ResetPassword as ResetPasswordNotification;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Password;
@@ -113,7 +113,8 @@ class PrimeiroAcessoController extends Controller
         Password::broker($panel->getAuthPasswordBroker())->sendResetLink(
             ['email' => $user->email],
             function (User $user, string $token) use ($panel): void {
-                $notification = app(ResetPasswordNotification::class, ['token' => $token]);
+                $notification = new RedefinirSenha($token);
+                $notification->primeiroAcesso = true;
                 $notification->url = $panel->getResetPasswordUrl($token, $user);
                 $user->notify($notification);
             },
