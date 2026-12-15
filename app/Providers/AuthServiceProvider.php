@@ -7,11 +7,15 @@ use Illuminate\Support\Facades\Gate;
 use Modules\Comissoes\Models\Comissao;
 use Modules\Comissoes\Policies\ComissaoPolicy;
 use Modules\Composicao\Models\Composicao;
+use Modules\Composicao\Models\Conselheiro;
 use Modules\Composicao\Policies\ComposicaoPolicy;
+use Modules\Composicao\Policies\ConselheiroPolicy;
 use Modules\Conselhos\Models\Conselho;
 use Modules\Conselhos\Policies\ConselhoPolicy;
 use Modules\Documentos\Models\Documento;
+use Modules\Documentos\Models\Legislacao;
 use Modules\Documentos\Policies\DocumentoPolicy;
+use Modules\Documentos\Policies\LegislacaoPolicy;
 use Modules\Resolucoes\Models\AtoNormativo;
 use Modules\Resolucoes\Models\Processo;
 use Modules\Resolucoes\Policies\AtoNormativoPolicy;
@@ -29,6 +33,8 @@ class AuthServiceProvider extends ServiceProvider
         AtoNormativo::class => AtoNormativoPolicy::class,
         Reuniao::class      => ReuniaoPolicy::class,
         Documento::class    => DocumentoPolicy::class,
+        Legislacao::class   => LegislacaoPolicy::class,
+        Conselheiro::class  => ConselheiroPolicy::class,
     ];
 
     public function boot(): void

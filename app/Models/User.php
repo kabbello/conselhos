@@ -158,8 +158,7 @@ class User extends Authenticatable implements FilamentUser, HasTenants
      *   - papéis municipais sem vínculo a conselho (operador, encarregado_dados, auditor)
      *
      * Retorna a lista de IDs (possivelmente vazia) para usuários vinculados a conselhos:
-     *   - gestor_conselho → conselhos sob gestão ativa (+ conselhos onde é conselheiro ativo)
-     *   - conselheiro     → conselhos onde possui composição ativa
+     *   conselhos que edita (ver conselhoIdsEditaveis) + conselhos onde tem composição ativa
      *
      * @return array<int>|null
      */
@@ -178,17 +177,11 @@ class User extends Authenticatable implements FilamentUser, HasTenants
             return $this->conselhoIdsAcessiveisCache = null;
         }
 
-        $ids = collect();
+        $ids = collect($this->conselhoIdsEditaveis() ?? []);
 
-        if ($this->hasRole('gestor_conselho')) {
-            $ids = $ids->merge($this->conselhosSobGestao()->pluck('conselhos.id'));
-        }
-
-        if ($this->hasRole('conselheiro') || $this->hasRole('gestor_conselho')) {
-            $conselheiro = $this->conselheiro;
-            if ($conselheiro) {
-                $ids = $ids->merge($conselheiro->composicoesAtivas()->pluck('conselho_id'));
-            }
+        $conselheiro = $this->conselheiro;
+        if ($conselheiro) {
+            $ids = $ids->merge($conselheiro->composicoesAtivas()->pluck('conselho_id'));
         }
 
         return $this->conselhoIdsAcessiveisCache = $ids
@@ -196,6 +189,164 @@ class User extends Authenticatable implements FilamentUser, HasTenants
             ->unique()
             ->values()
             ->all();
+    }
+
+    // ---------- Quem pode alterar cada conselho ----------
+    //
+    // Regra (definida pelo responsável em 15/12/2026):
+    //  - membro comum (titular, vice, membro, suplente): só vê o próprio conselho;
+    //  - PRESIDENTE ou SECRETARIO ativo, ou gestor atribuído (user_conselho_gestores):
+    //    insere, edita e envia no próprio conselho, com as permissões do papel gestor_conselho;
+    //  - admin_municipal: tudo no município; super_admin: tudo.
+    // O papel gestor_conselho sozinho, sem vínculo ativo, não dá poder de alteração.
+
+    /** @var array<int>|null|false */
+    private array|null|false $conselhoIdsEditaveisCache = false;
+
+    /** @var array<string>|null */
+    private ?array $permissoesEditorCache = null;
+
+
+    /**
+     * Usuário restrito a conselhos específicos (conselheiro / gestor_conselho, sem papel de administração)?
+     */
+    public function restritoAConselhos(): bool
+    {
+        if ($this->hasAnyRole(['super_admin', 'admin_municipal'])) {
+            return false;
+        }
+
+        return $this->hasAnyRole(['gestor_conselho', 'conselheiro']);
+    }
+
+    /**
+     * IDs dos conselhos que o usuário pode alterar.
+     * null = não restrito (vale o papel do usuário no município inteiro).
+     *
+     * @return array<int>|null
+     */
+    public function conselhoIdsEditaveis(): ?array
+    {
+        if ($this->conselhoIdsEditaveisCache !== false) {
+            return $this->conselhoIdsEditaveisCache;
+        }
+
+        if (! $this->restritoAConselhos()) {
+            return $this->conselhoIdsEditaveisCache = null;
+        }
+
+        $ids = $this->conselhosSobGestao()->pluck('conselhos.id');
+
+        $conselheiro = $this->conselheiro;
+        if ($conselheiro) {
+            $ids = $ids->merge(
+                $conselheiro->composicoesAtivas()
+                    ->whereIn('tipo', ['PRESIDENTE', 'SECRETARIO'])
+                    ->pluck('conselho_id')
+            );
+        }
+
+        return $this->conselhoIdsEditaveisCache = $ids
+            ->map(fn ($id) => (int) $id)
+            ->unique()
+            ->values()
+            ->all();
+    }
+
+    /** O usuário pode alterar (inserir, editar, enviar) dados deste conselho? */
+    public function podeEditarConselho(?Conselho $conselho): bool
+    {
+        if (! $conselho) {
+            return false;
+        }
+
+        if ($this->hasRole('super_admin')) {
+            return true;
+        }
+
+        if ((int) $this->municipio_id !== (int) $conselho->municipio_id) {
+            return false;
+        }
+
+        $ids = $this->conselhoIdsEditaveis();
+
+        return $ids === null || in_array((int) $conselho->id, $ids, true);
+    }
+
+    /**
+     * Permissão para uma ação num conselho específico.
+     * Para usuários restritos: nos conselhos que edita, valem as permissões do papel gestor_conselho;
+     * nos demais conselhos acessíveis, só permissões de leitura (view*).
+     */
+    public function podeNoConselho(string $permissao, ?Conselho $conselho): bool
+    {
+        if (! $conselho) {
+            return false;
+        }
+
+        if ($this->hasRole('super_admin')) {
+            return true;
+        }
+
+        if ((int) $this->municipio_id !== (int) $conselho->municipio_id) {
+            return false;
+        }
+
+        if (! $this->restritoAConselhos()) {
+            return $this->temPermissao($permissao);
+        }
+
+        if ($this->podeEditarConselho($conselho)) {
+            return in_array($permissao, $this->permissoesDeEditor(), true)
+                || (self::eLeitura($permissao) && $this->temPermissao($permissao));
+        }
+
+        return self::eLeitura($permissao)
+            && $this->temPermissao($permissao)
+            && $this->podeAcessarConselho($conselho);
+    }
+
+    /**
+     * Permissão sem conselho definido (listar, abrir o formulário de criação).
+     * O conselho escolhido é conferido depois, pela lista de conselhos editáveis.
+     */
+    public function pode(string $permissao): bool
+    {
+        if ($this->hasRole('super_admin')) {
+            return true;
+        }
+
+        if (! $this->restritoAConselhos()) {
+            return $this->temPermissao($permissao);
+        }
+
+        if ($this->conselhoIdsEditaveis() !== [] && in_array($permissao, $this->permissoesDeEditor(), true)) {
+            return true;
+        }
+
+        return self::eLeitura($permissao) && $this->temPermissao($permissao);
+    }
+
+    private static function eLeitura(string $permissao): bool
+    {
+        return str_starts_with($permissao, 'view');
+    }
+
+    private function temPermissao(string $permissao): bool
+    {
+        return $this->getAllPermissions()->contains('name', $permissao);
+    }
+
+    /** Permissões do papel gestor_conselho: o que um editor pode fazer no conselho que edita. */
+    /** @return array<string> */
+    public function permissoesDeEditor(): array
+    {
+        if ($this->permissoesEditorCache === null) {
+            $papel = \Spatie\Permission\Models\Role::where('name', 'gestor_conselho')->where('guard_name', 'web')->first();
+            $this->permissoesEditorCache = $papel ? $papel->permissions->pluck('name')->all() : [];
+        }
+
+        return $this->permissoesEditorCache;
     }
 
     /** Verifica se o usuário pode acessar dados do conselho informado. */

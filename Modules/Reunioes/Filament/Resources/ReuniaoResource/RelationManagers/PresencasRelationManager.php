@@ -92,6 +92,7 @@ class PresencasRelationManager extends RelationManager
             ->headerActions([
                 \Filament\Tables\Actions\Action::make('popular_composicao')
                     ->label('Popular da Composição')
+                    ->authorize(fn () => auth()->user()->can('update', $this->getOwnerRecord()))
                     ->icon('heroicon-o-user-group')
                     ->color('primary')
                     ->requiresConfirmation()

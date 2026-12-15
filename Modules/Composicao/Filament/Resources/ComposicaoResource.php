@@ -43,9 +43,9 @@ class ComposicaoResource extends Resource
             Forms\Components\Section::make('Vínculo')->schema([
                 Forms\Components\Select::make('conselho_id')
                     ->label('Conselho')
-                    ->options(fn () => \Modules\Conselhos\Models\Conselho::acessiveis()
+                    ->options(fn () => \Modules\Conselhos\Models\Conselho::editaveis()
                         ->where('ativo', true)->orderBy('nome')->pluck('nome', 'id')->all())
-                    ->in(fn () => \Modules\Conselhos\Models\Conselho::acessiveis()->pluck('id')->all())
+                    ->in(fn () => \Modules\Conselhos\Models\Conselho::editaveis()->pluck('id')->all())
                     ->required()
                     ->searchable(),
 
@@ -229,6 +229,7 @@ class ComposicaoResource extends Resource
                     ->icon('heroicon-o-arrow-up-circle')
                     ->color('warning')
                     ->visible(fn (Composicao $r) => $r->ativo && ! in_array($r->tipo, ['PRESIDENTE', 'SECRETARIO']))
+                    ->authorize(fn (Composicao $r) => auth()->user()->can('promover', $r))
                     ->form([
                         Forms\Components\Select::make('novo_tipo')
                             ->label('Novo cargo')
@@ -255,6 +256,7 @@ class ComposicaoResource extends Resource
                     ->icon('heroicon-o-x-circle')
                     ->color('danger')
                     ->visible(fn (Composicao $r) => $r->ativo)
+                    ->authorize(fn (Composicao $r) => auth()->user()->can('inativar', $r))
                     ->requiresConfirmation()
                     ->modalHeading('Encerrar mandato')
                     ->modalDescription('O mandato será encerrado. Esta ação pode ser desfeita pelo administrador.')

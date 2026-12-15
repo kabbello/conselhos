@@ -19,14 +19,15 @@ class ListReunioes extends ListRecords
             \Modules\Reunioes\Filament\Resources\ReuniaoResource\Actions\CadastrarEmLoteAction::make(),
             Actions\Action::make('mensagem_avulsa')
                 ->label('Mensagem avulsa')
+                ->authorize(fn () => auth()->user()->pode('enviar-comunicacao.reunioes'))
                 ->icon('heroicon-o-envelope')
                 ->color('gray')
                 ->form([
                     Forms\Components\Select::make('conselho_id')
                         ->label('Conselho (deixe vazio para todos)')
-                        ->options(fn () => \Modules\Conselhos\Models\Conselho::acessiveis()
+                        ->options(fn () => \Modules\Conselhos\Models\Conselho::editaveis()
                             ->orderBy('nome')->pluck('nome', 'id')->all())
-                        ->in(fn () => \Modules\Conselhos\Models\Conselho::acessiveis()->pluck('id')->all())
+                        ->in(fn () => \Modules\Conselhos\Models\Conselho::editaveis()->pluck('id')->all())
                         ->nullable()
                         ->searchable(),
                     Forms\Components\TextInput::make('assunto')
@@ -44,7 +45,7 @@ class ListReunioes extends ListRecords
                     $query = \Modules\Composicao\Models\Composicao::query()
                         ->where('ativo', true)
                         ->with('conselheiro')
-                        ->whereHas('conselho', fn ($q) => $q->acessiveis());
+                        ->whereHas('conselho', fn ($q) => $q->editaveis());
 
                     if ($data['conselho_id']) {
                         $query->where('conselho_id', $data['conselho_id']);

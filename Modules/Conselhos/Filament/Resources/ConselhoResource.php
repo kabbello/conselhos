@@ -218,16 +218,16 @@ class ConselhoResource extends Resource
                         if ($user->hasAnyRole(['admin_municipal', 'super_admin'])) {
                             return true;
                         }
-                        // Presidente do conselho é gestor natural — pode atribuir outros gestores
+                        // Presidente e Secretário do conselho podem atribuir outros gestores
                         return $record->composicao()
                             ->whereHas('conselheiro', fn ($q) => $q->where('user_id', $user->id))
-                            ->where('tipo', 'PRESIDENTE')
+                            ->whereIn('tipo', ['PRESIDENTE', 'SECRETARIO'])
                             ->where('ativo', true)
                             ->whereNull('deleted_at')
                             ->exists();
                     })
                     ->modalHeading(fn (Conselho $record) => "Gestores — {$record->sigla}")
-                    ->modalDescription('Gerencie quem pode administrar este conselho. Gestores não precisam ser membros da composição.')
+                    ->modalDescription('Presidente e Secretário já administram o conselho. Aqui se atribuem outros gestores, que não precisam ser membros da composição.')
                     ->modalWidth('2xl')
                     ->form(fn (Conselho $record) => [
                         // Painel de gestores atuais
@@ -236,18 +236,21 @@ class ConselhoResource extends Resource
                             ->content(function () use ($record) {
                                 $gestores = $record->gestoresUsuarios()->get();
 
-                                // Gestor natural: presidente com user_id vinculado
-                                $presidente = $record->composicao()
+                                // Gestores naturais: Presidente e Secretário ativos com acesso ao sistema
+                                $naturais = $record->composicao()
                                     ->with('conselheiro.user')
-                                    ->where('tipo', 'PRESIDENTE')
+                                    ->whereIn('tipo', ['PRESIDENTE', 'SECRETARIO'])
                                     ->where('ativo', true)
                                     ->whereNull('deleted_at')
-                                    ->first();
+                                    ->get();
 
                                 $linhas = [];
 
-                                if ($presidente?->conselheiro?->user) {
-                                    $linhas[] = "⭐ {$presidente->conselheiro->user->name} (Presidente — gestor natural)";
+                                foreach ($naturais as $n) {
+                                    if ($n->conselheiro?->user) {
+                                        $cargo = $n->tipo === 'PRESIDENTE' ? 'Presidente' : 'Secretário';
+                                        $linhas[] = "⭐ {$n->conselheiro->user->name} ({$cargo} — gestor natural)";
+                                    }
                                 }
 
                                 foreach ($gestores as $g) {
@@ -369,7 +372,7 @@ class ConselhoResource extends Resource
                         if ($user->hasAnyRole(['admin_municipal', 'super_admin'])) return true;
                         return $record->composicao()
                             ->whereHas('conselheiro', fn ($q) => $q->where('user_id', $user->id))
-                            ->where('tipo', 'PRESIDENTE')
+                            ->whereIn('tipo', ['PRESIDENTE', 'SECRETARIO'])
                             ->where('ativo', true)
                             ->whereNull('deleted_at')
                             ->exists();

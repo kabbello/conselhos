@@ -5,61 +5,46 @@ namespace Modules\Resolucoes\Policies;
 use App\Models\User;
 use Modules\Resolucoes\Models\Processo;
 
+/**
+ * Processos: membro comum só vê; Presidente, Secretário e gestor atribuído
+ * alteram no próprio conselho; admin_municipal no município.
+ */
 class ProcessoPolicy
 {
     public function viewAny(User $user): bool
     {
-        return $user->hasPermissionTo('view.processos');
+        return $user->pode('view.processos');
     }
 
     public function view(User $user, Processo $processo): bool
     {
-        return $user->hasPermissionTo('view.processos')
-            && $this->doMunicipio($user, $processo);
+        return $user->podeNoConselho('view.processos', $processo->conselho);
     }
 
     public function create(User $user): bool
     {
-        return $user->hasPermissionTo('create.processos');
+        return $user->pode('create.processos');
     }
 
     public function update(User $user, Processo $processo): bool
     {
-        return $user->hasPermissionTo('update.processos')
-            && ! $processo->isEncerrado()
-            && $this->doMunicipio($user, $processo);
+        return ! $processo->isEncerrado()
+            && $user->podeNoConselho('update.processos', $processo->conselho);
     }
 
     public function delete(User $user, Processo $processo): bool
     {
-        return $user->hasPermissionTo('delete.processos')
-            && $this->doMunicipio($user, $processo);
+        return $user->podeNoConselho('delete.processos', $processo->conselho);
+    }
+
+    public function deleteAny(User $user): bool
+    {
+        return $user->pode('delete.processos');
     }
 
     public function encerrar(User $user, Processo $processo): bool
     {
-        return $user->hasPermissionTo('update.processos')
-            && ! $processo->isEncerrado()
-            && $this->doMunicipio($user, $processo);
-    }
-
-    // ---------- Helper ----------
-
-    /**
-     * Verifica que o usuário tem acesso ao conselho do processo.
-     * super_admin nunca chega aqui (Gate::before retorna true antes).
-     *
-     * - admin_municipal: acesso a todos os conselhos do município
-     * - gestor_conselho: acesso apenas ao(s) conselho(s) explicitamente atribuídos
-     * - demais: restrição pelo município (escopo do Resource já filtra a lista)
-     */
-    private function doMunicipio(User $user, Processo $processo): bool
-    {
-        $conselho = $processo->conselho;
-        if (! $conselho) {
-            return false;
-        }
-
-        return $user->podeAcessarConselho($conselho);
+        return ! $processo->isEncerrado()
+            && $user->podeNoConselho('update.processos', $processo->conselho);
     }
 }

@@ -98,6 +98,25 @@ class Conselho extends Model
         return $query;
     }
 
+    /**
+     * Conselhos que o usuário logado pode ALTERAR (inserir documentos, reuniões, membros...):
+     * Presidente/Secretário ativo ou gestor atribuído; administração vê todos do município.
+     * Usar nas listas de escolha de conselho dos formulários de criação e edição.
+     */
+    public function scopeEditaveis(Builder $query, ?User $user = null): Builder
+    {
+        $user ??= auth()->user();
+
+        $query = $this->scopeAcessiveis($query, $user);
+
+        $ids = $user?->conselhoIdsEditaveis();
+        if ($ids !== null) {
+            $query->whereIn($this->qualifyColumn('id'), $ids);
+        }
+
+        return $query;
+    }
+
     public function municipio(): BelongsTo
     {
         return $this->belongsTo(Municipio::class);

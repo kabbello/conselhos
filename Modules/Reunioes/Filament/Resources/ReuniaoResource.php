@@ -52,9 +52,9 @@ class ReuniaoResource extends Resource
         return $form->schema([
             Select::make('conselho_id')
                 ->label('Conselho')
-                ->options(fn () => \Modules\Conselhos\Models\Conselho::acessiveis()
+                ->options(fn () => \Modules\Conselhos\Models\Conselho::editaveis()
                     ->where('ativo', true)->orderBy('nome')->pluck('nome', 'id')->all())
-                ->in(fn () => \Modules\Conselhos\Models\Conselho::acessiveis()->pluck('id')->all())
+                ->in(fn () => \Modules\Conselhos\Models\Conselho::editaveis()->pluck('id')->all())
                 ->required()->searchable(),
 
             TextInput::make('numero')
@@ -251,6 +251,7 @@ class ReuniaoResource extends Resource
 
                 Tables\Actions\Action::make('realizar')
                     ->label('Realizar Reunião')
+                    ->authorize(fn (Reuniao $record) => auth()->user()->can('update', $record))
                     ->icon('heroicon-o-check-badge')
                     ->color('success')
                     ->visible(fn (Reuniao $record) => $record->status === 'agendada')
@@ -263,6 +264,7 @@ class ReuniaoResource extends Resource
 
                 Tables\Actions\Action::make('cancelar')
                     ->label('Cancelar Reunião')
+                    ->authorize(fn (Reuniao $record) => auth()->user()->can('cancelar', $record))
                     ->icon('heroicon-o-x-circle')
                     ->color('danger')
                     ->visible(fn (Reuniao $record) => $record->status === 'agendada')
@@ -277,6 +279,7 @@ class ReuniaoResource extends Resource
 
                 Tables\Actions\Action::make('aprovar_ata')
                     ->label('Aprovar Ata')
+                    ->authorize(fn (Reuniao $record) => auth()->user()->can('aprovarAta', $record))
                     ->icon('heroicon-o-document-check')
                     ->color('info')
                     ->visible(fn (Reuniao $record) => $record->status === 'realizada' && ! $record->ata_aprovada)

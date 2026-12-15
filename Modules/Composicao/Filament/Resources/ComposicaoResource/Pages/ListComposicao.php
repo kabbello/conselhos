@@ -46,12 +46,13 @@ class ListComposicao extends ListRecords
             Actions\Action::make('adicionar_membro')
                 ->label('Adicionar membro')
                 ->icon('heroicon-o-user-plus')
+                ->authorize(fn () => auth()->user()->can('create', \Modules\Composicao\Models\Composicao::class))
                 ->form([
                     Forms\Components\Select::make('conselho_id')
                         ->label('Conselho')
-                        ->options(fn () => \Modules\Conselhos\Models\Conselho::acessiveis()
+                        ->options(fn () => \Modules\Conselhos\Models\Conselho::editaveis()
                             ->where('ativo', true)->orderBy('nome')->pluck('nome', 'id')->all())
-                        ->in(fn () => \Modules\Conselhos\Models\Conselho::acessiveis()->pluck('id')->all())
+                        ->in(fn () => \Modules\Conselhos\Models\Conselho::editaveis()->pluck('id')->all())
                         ->default($this->conselhoId)
                         ->required()
                         ->searchable(),
@@ -94,7 +95,7 @@ class ListComposicao extends ListRecords
                 ])
                 ->action(function (array $data, ComposicaoService $service) {
                     try {
-                        $conselho = Conselho::acessiveis()->findOrFail($data['conselho_id']);
+                        $conselho = Conselho::editaveis()->findOrFail($data['conselho_id']);
                         $service->adicionar($conselho, $data);
                         Notification::make()->title('Membro adicionado')->success()->send();
                     } catch (\Illuminate\Validation\ValidationException $e) {

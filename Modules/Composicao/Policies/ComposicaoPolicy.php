@@ -6,93 +6,76 @@ use App\Models\User;
 use Modules\Composicao\Models\Composicao;
 use Modules\Conselhos\Models\Conselho;
 
+/**
+ * Composição dos conselhos.
+ *
+ * - Ver: membros ativos do conselho, quem o edita e a administração (lista já filtrada por conselho).
+ * - Adicionar, editar, promover, encerrar mandato: Presidente, Secretário ou gestor atribuído
+ *   do próprio conselho; admin_municipal no município; super_admin sempre (Gate::before).
+ * - Apagar linhas da composição: só admin_municipal (para encerrar, use "Encerrar mandato").
+ */
 class ComposicaoPolicy
 {
-    public function view(User $user, Conselho $conselho): bool
+    public function viewAny(User $user): bool
     {
-        if ($user->hasRole('admin_municipal')) {
-            return $user->municipio_id === $conselho->municipio_id;
-        }
-
-        return $this->isMembroAtivo($user, $conselho);
+        return $user->municipio_id !== null;
     }
 
-    public function create(User $user, Conselho $conselho): bool
+    public function view(User $user, Composicao|Conselho $alvo): bool
     {
-        return $this->podeGerenciar($user, $conselho);
+        $conselho = $alvo instanceof Conselho ? $alvo : $alvo->conselho;
+
+        return $user->podeAcessarConselho($conselho);
+    }
+
+    public function create(User $user, ?Conselho $conselho = null): bool
+    {
+        return $conselho
+            ? $user->podeNoConselho('create.composicao', $conselho)
+            : $user->pode('create.composicao');
     }
 
     public function update(User $user, Composicao $composicao): bool
     {
-        return $this->podeGerenciar($user, $composicao->conselho);
+        return $user->podeNoConselho('update.composicao', $composicao->conselho);
     }
 
     public function inativar(User $user, Composicao $composicao): bool
     {
-        return $this->podeGerenciar($user, $composicao->conselho);
+        return $user->podeNoConselho('inativar.composicao', $composicao->conselho);
     }
 
-    public function promover(User $user, Conselho $conselho): bool
+    public function promover(User $user, Composicao|Conselho $alvo): bool
     {
-        if ($user->hasRole('admin_municipal')) {
-            return $user->municipio_id === $conselho->municipio_id;
-        }
+        $conselho = $alvo instanceof Conselho ? $alvo : $alvo->conselho;
 
-        return $this->isPresidenteAtivo($user, $conselho);
+        return $user->podeNoConselho('promover.composicao', $conselho);
     }
 
     public function importar(User $user, Conselho $conselho): bool
     {
-        return $this->podeGerenciar($user, $conselho);
+        return $user->podeNoConselho('importar.composicao', $conselho);
     }
 
-    private function podeGerenciar(User $user, Conselho $conselho): bool
+    public function delete(User $user, Composicao $composicao): bool
     {
-        if ($user->hasRole('admin_municipal')) {
-            return $user->municipio_id === $conselho->municipio_id;
-        }
-
-        return $this->isGestorAtivo($user, $conselho);
+        return ! $user->restritoAConselhos()
+            && $user->hasRole('admin_municipal')
+            && (int) $user->municipio_id === (int) $composicao->conselho?->municipio_id;
     }
 
-    private function isGestorAtivo(User $user, Conselho $conselho): bool
+    public function deleteAny(User $user): bool
     {
-        if (! $user->conselheiro) {
-            return false;
-        }
-
-        return Composicao::where('conselho_id', $conselho->id)
-            ->where('conselheiro_id', $user->conselheiro->id)
-            ->whereIn('tipo', ['PRESIDENTE', 'SECRETARIO'])
-            ->where('ativo', true)
-            ->whereNull('deleted_at')
-            ->exists();
+        return $user->hasRole('admin_municipal');
     }
 
-    private function isPresidenteAtivo(User $user, Conselho $conselho): bool
+    public function forceDelete(User $user, Composicao $composicao): bool
     {
-        if (! $user->conselheiro) {
-            return false;
-        }
-
-        return Composicao::where('conselho_id', $conselho->id)
-            ->where('conselheiro_id', $user->conselheiro->id)
-            ->where('tipo', 'PRESIDENTE')
-            ->where('ativo', true)
-            ->whereNull('deleted_at')
-            ->exists();
+        return false;
     }
 
-    private function isMembroAtivo(User $user, Conselho $conselho): bool
+    public function restore(User $user, Composicao $composicao): bool
     {
-        if (! $user->conselheiro) {
-            return false;
-        }
-
-        return Composicao::where('conselho_id', $conselho->id)
-            ->where('conselheiro_id', $user->conselheiro->id)
-            ->where('ativo', true)
-            ->whereNull('deleted_at')
-            ->exists();
+        return $this->delete($user, $composicao);
     }
 }

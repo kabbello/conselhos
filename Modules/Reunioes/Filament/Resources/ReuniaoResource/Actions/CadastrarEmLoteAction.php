@@ -226,7 +226,7 @@ class CadastrarEmLoteAction
 
     private static function cadastrar(array $data): void
     {
-        $conselho = Conselho::acessiveis()->findOrFail($data['conselho_id']);
+        $conselho = Conselho::editaveis()->findOrFail($data['conselho_id']);
         $criadas = 0;
 
         DB::transaction(function () use ($data, $conselho, &$criadas) {
@@ -265,7 +265,7 @@ class CadastrarEmLoteAction
 
     private static function conselhos(): array
     {
-        return Conselho::acessiveis()
+        return Conselho::editaveis()
             ->where('ativo', true)->orderBy('nome')->pluck('nome', 'id')->all();
     }
 

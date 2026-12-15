@@ -47,9 +47,9 @@ class ProcessoResource extends Resource
         return $form->schema([
             Select::make('conselho_id')
                 ->label('Conselho')
-                ->options(fn () => \Modules\Conselhos\Models\Conselho::acessiveis()
+                ->options(fn () => \Modules\Conselhos\Models\Conselho::editaveis()
                     ->where('ativo', true)->orderBy('nome')->pluck('nome', 'id')->all())
-                ->in(fn () => \Modules\Conselhos\Models\Conselho::acessiveis()->pluck('id')->all())
+                ->in(fn () => \Modules\Conselhos\Models\Conselho::editaveis()->pluck('id')->all())
                 ->required()
                 ->searchable()
                 ->live(),

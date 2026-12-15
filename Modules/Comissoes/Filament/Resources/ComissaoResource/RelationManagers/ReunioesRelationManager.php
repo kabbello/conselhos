@@ -135,6 +135,7 @@ class ReunioesRelationManager extends RelationManager
 
                 Action::make('registrar_presencas')
                     ->label('Presenças')
+                    ->authorize(fn () => auth()->user()->can('update', $this->getOwnerRecord()))
                     ->icon('heroicon-o-user-check')
                     ->color('primary')
                     ->form(function (ComissaoReuniao $record) {
